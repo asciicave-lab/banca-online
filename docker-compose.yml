@@ -1,0 +1,45 @@
+# Todo el sistema con un comando:   docker compose up --build
+# Después: http://localhost:8080  (usuarios ana@bancalab.dev / luis@bancalab.dev / gestor@bancalab.dev, contraseña demo1234)
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: banca
+      POSTGRES_USER: banca
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-banca}
+    volumes:
+      - datos-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U banca -d banca"]
+      interval: 5s
+      retries: 20
+
+  core-bancario:
+    build: ./core-bancario
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres,demo
+      DB_URL: jdbc:postgresql://postgres:5432/banca
+      DB_USUARIO: banca
+      DB_PASSWORD: ${DB_PASSWORD:-banca}
+      BANCA_JWT_SECRETO: ${BANCA_JWT_SECRETO:-ZGVzYXJyb2xsby1zb2xvLW5vLXVzYXItZW4tcHJvZHVjY2lvbi0yNTYtYml0cyE=}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Sin "ports": el núcleo solo es accesible desde dentro de la red de Docker, a través del gateway
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    environment:
+      CORE_URL: http://core-bancario:8081
+      BANCA_JWT_SECRETO: ${BANCA_JWT_SECRETO:-ZGVzYXJyb2xsby1zb2xvLW5vLXVzYXItZW4tcHJvZHVjY2lvbi0yNTYtYml0cyE=}
+    ports:
+      - "8080:8080"
+    depends_on:
+      core-bancario:
+        condition: service_healthy
+
+volumes:
+  datos-postgres:

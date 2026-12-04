@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core-bancario:
+    name: Núcleo bancario (tests + PostgreSQL con Testcontainers)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core-bancario
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: ./mvnw -B verify
+
+  api-gateway:
+    name: API Gateway
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: ./mvnw -B verify
+
+  frontend:
+    name: Frontend (Lit + TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  sistema-completo:
+    name: Sistema completo con Docker Compose
+    needs: [core-bancario, api-gateway, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Arrancar PostgreSQL + núcleo + gateway
+        run: docker compose up --build -d --wait --wait-timeout 300
+      - name: Prueba de humo a través del gateway
+        run: |
+          set -e
+          curl -sf http://localhost:8080/ > /dev/null
+          TOKEN=$(curl -sf -X POST http://localhost:8080/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"ana@bancalab.dev","password":"demo1234"}' | jq -r .accessToken)
+          curl -sf http://localhost:8080/api/v1/posicion-global -H "Authorization: Bearer $TOKEN" | jq .
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/posicion-global)" = "401"
+      - name: Logs si algo falla
+        if: failure()
+        run: docker compose logs
+      - run: docker compose down -v
+        if: always()

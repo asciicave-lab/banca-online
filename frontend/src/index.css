@@ -1,0 +1,29 @@
+/* Variables de diseño compartidas: los componentes las heredan aunque usen Shadow DOM */
+:root {
+  --azul-oscuro: #072146;
+  --azul: #004481;
+  --azul-medio: #1464a5;
+  --azul-claro: #5bbeff;
+  --fondo: #f4f6f9;
+  --superficie: #ffffff;
+  --texto: #121212;
+  --texto-suave: #5d6b7a;
+  --borde: #e1e6ec;
+  --verde: #028484;
+  --rojo: #c0392b;
+  --amarillo: #f8cd51;
+  --radio: 8px;
+  --sombra: 0 1px 3px rgba(7, 33, 70, 0.08), 0 4px 14px rgba(7, 33, 70, 0.05);
+  --fuente: system-ui, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--fuente);
+  background: var(--fondo);
+  color: var(--texto);
+  -webkit-font-smoothing: antialiased;
+}
